@@ -12,6 +12,10 @@ import {
   complaintStatusCheck,
   type ComplaintStatusCheckInput,
 } from '@/ai/flows/complaint-status-check';
+import {
+  voiceAssistant,
+  type VoiceAssistantInput,
+} from '@/ai/flows/voice-assistant-flow';
 
 export async function handlePowerOutageQuery(input: PowerOutageQueryInput) {
   try {
@@ -40,5 +44,15 @@ export async function handleComplaintStatusCheck(input: ComplaintStatusCheckInpu
   } catch (error) {
     console.error(error);
     return { success: false, error: 'Failed to check complaint status. Please try again.' };
+  }
+}
+
+export async function handleVoiceAssistant(input: VoiceAssistantInput) {
+  try {
+    const result = await voiceAssistant(input);
+    return { success: true, data: result };
+  } catch (error) {
+    console.error(error);
+    return { success: false, error: 'Failed to process voice command. Please try again.' };
   }
 }

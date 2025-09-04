@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Bot, User, Send, Loader2, Zap, FileText, Search } from 'lucide-react';
+import { Bot, User, Send, Loader2, Zap, FileText, Search, Mic, MicOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
@@ -40,6 +40,7 @@ import {
   handlePowerOutageQuery,
   handleRegisterComplaint,
   handleComplaintStatusCheck,
+  handleVoiceAssistant,
 } from '@/app/actions';
 
 // Schemas for form validation
@@ -68,12 +69,14 @@ export default function VoiceAssistant() {
     {
       id: 1,
       role: 'assistant',
-      content: 'Welcome to NPCL Voice Assist! Please select a task below to get started.',
+      content: 'Welcome to NPCL Voice Assist! Please select a task below or use the microphone to get started.',
     },
   ]);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const { toast } = useToast();
   const scrollAreaRef = React.useRef<HTMLDivElement>(null);
+  const [isListening, setIsListening] = React.useState(false);
+  const recognitionRef = React.useRef<any>(null); // SpeechRecognition instance
 
   const outageForm = useForm<z.infer<typeof outageSchema>>({
     resolver: zodResolver(outageSchema),
@@ -95,10 +98,74 @@ export default function VoiceAssistant() {
       scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight, behavior: 'smooth' });
     }
   }, [messages]);
+  
+  React.useEffect(() => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.continuous = false;
+      recognitionRef.current.lang = 'en-US';
+      recognitionRef.current.interimResults = false;
+      recognitionRef.current.maxAlternatives = 1;
 
-  const addMessage = (role: 'user' | 'assistant', content: React.ReactNode) => {
-    setMessages((prev) => [...prev, { id: prev.length + 1, role, content }]);
+      recognitionRef.current.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        handleVoiceCommand(transcript);
+      };
+
+      recognitionRef.current.onerror = (event: any) => {
+        console.error('Speech recognition error', event.error);
+        toast({ variant: 'destructive', title: 'Voice Error', description: `An error occurred: ${event.error}` });
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onend = () => {
+        setIsListening(false);
+      };
+    }
+  }, [toast]);
+  
+  const speak = (text: string) => {
+    const utterance = new SpeechSynthesisUtterance(text);
+    speechSynthesis.speak(utterance);
   };
+
+  const addMessage = (role: 'user' | 'assistant', content: React.ReactNode, shouldSpeak = false) => {
+    setMessages((prev) => [...prev, { id: prev.length + 1, role, content }]);
+    if (shouldSpeak && typeof content === 'string') {
+        speak(content);
+    }
+  };
+
+  const handleVoiceCommand = async (command: string) => {
+    setIsSubmitting(true);
+    addMessage('user', `🎤: "${command}"`);
+
+    const result = await handleVoiceAssistant({ command });
+    if (result.success && result.data) {
+        addMessage('assistant', result.data.responseText, true);
+    } else {
+      const errorMsg = result.error || 'Sorry, I was unable to process your voice command.';
+      toast({ variant: 'destructive', title: 'Error', description: errorMsg });
+      addMessage('assistant', errorMsg, true);
+    }
+    setIsSubmitting(false);
+  };
+
+  const toggleListening = () => {
+    if (!recognitionRef.current) {
+      toast({ variant: 'destructive', title: 'Unsupported', description: "Your browser doesn't support voice recognition." });
+      return;
+    }
+    if (isListening) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+    } else {
+      recognitionRef.current.start();
+      setIsListening(true);
+    }
+  };
+
 
   const onOutageSubmit = async (values: z.infer<typeof outageSchema>) => {
     setIsSubmitting(true);
@@ -106,10 +173,11 @@ export default function VoiceAssistant() {
 
     const result = await handlePowerOutageQuery(values);
     if (result.success && result.data) {
-      addMessage('assistant', result.data.outageStatus);
+      addMessage('assistant', result.data.outageStatus, true);
     } else {
-      toast({ variant: 'destructive', title: 'Error', description: result.error });
-      addMessage('assistant', 'Sorry, I was unable to process your request.');
+      const errorMsg = result.error || 'Sorry, I was unable to process your request.';
+      toast({ variant: 'destructive', title: 'Error', description: errorMsg });
+      addMessage('assistant', errorMsg, true);
     }
     setIsSubmitting(false);
     outageForm.reset();
@@ -121,10 +189,11 @@ export default function VoiceAssistant() {
     
     const result = await handleRegisterComplaint(values);
     if (result.success && result.data) {
-      addMessage('assistant', result.data.confirmationMessage);
+      addMessage('assistant', result.data.confirmationMessage, true);
     } else {
-      toast({ variant: 'destructive', title: 'Error', description: result.error });
-      addMessage('assistant', 'Sorry, I was unable to register your complaint.');
+      const errorMsg = result.error || 'Sorry, I was unable to register your complaint.';
+      toast({ variant: 'destructive', title: 'Error', description: errorMsg });
+      addMessage('assistant', errorMsg, true);
     }
     setIsSubmitting(false);
     complaintForm.reset();
@@ -136,10 +205,12 @@ export default function VoiceAssistant() {
 
     const result = await handleComplaintStatusCheck(values);
     if (result.success && result.data) {
-      addMessage('assistant', `Status for complaint #${values.complaintNumber}: ${result.data.status}`);
+      const response = `Status for complaint #${values.complaintNumber}: ${result.data.status}`;
+      addMessage('assistant', response, true);
     } else {
-      toast({ variant: 'destructive', title: 'Error', description: result.error });
-      addMessage('assistant', 'Sorry, I could not find the status for that complaint.');
+      const errorMsg = result.error || 'Sorry, I could not find the status for that complaint.';
+      toast({ variant: 'destructive', title: 'Error', description: errorMsg });
+      addMessage('assistant', errorMsg, true);
     }
     setIsSubmitting(false);
     statusForm.reset();
@@ -161,18 +232,24 @@ export default function VoiceAssistant() {
           <CardTitle className="text-xl">NPCL Assistant</CardTitle>
           <CardDescription>Your personal power management helper.</CardDescription>
         </div>
-        <div className="w-48">
-          <Select defaultValue="kore">
-            <SelectTrigger>
-              <SelectValue placeholder="Select a voice" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="kore">Kore (Default)</SelectItem>
-              <SelectItem value="nidhi">Nidhi</SelectItem>
-              <SelectItem value="dheeraj">Dheeraj</SelectItem>
-              <SelectItem value="nikunj">Nikunj</SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="flex items-center gap-4">
+          <Button onClick={toggleListening} variant={isListening ? "destructive" : "outline"} size="icon" disabled={isSubmitting}>
+            {isListening ? <MicOff /> : <Mic />}
+            <span className="sr-only">{isListening ? 'Stop listening' : 'Start listening'}</span>
+          </Button>
+          <div className="w-48">
+            <Select defaultValue="kore" disabled>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a voice" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="kore">Kore (Default)</SelectItem>
+                <SelectItem value="nidhi">Nidhi</SelectItem>
+                <SelectItem value="dheeraj">Dheeraj</SelectItem>
+                <SelectItem value="nikunj">Nikunj</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </CardHeader>
       <CardContent className="p-0 overflow-hidden">

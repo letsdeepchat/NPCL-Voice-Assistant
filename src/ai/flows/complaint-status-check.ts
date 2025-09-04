@@ -1,12 +1,9 @@
-// This is a server-side file.
 'use server';
 
 /**
  * @fileOverview This file defines a Genkit flow for checking the status of registered complaints.
  *
  * - complaintStatusCheck - A function that checks the status of a complaint.
- * - ComplaintStatusCheckInput - The input type for the complaintStatusCheck function.
- * - ComplaintStatusCheckOutput - The return type for the complaintStatusCheck function.
  */
 
 import {ai} from '@/ai/genkit';
@@ -20,7 +17,7 @@ export type ComplaintStatusCheckInput = z.infer<typeof ComplaintStatusCheckInput
 const ComplaintStatusCheckOutputSchema = z.object({
   status: z.string().describe('The status of the complaint.'),
 });
-export type ComplaintStatusCheckOutput = z.infer<typeof ComplaintStatusCheckOutputSchema>;
+type ComplaintStatusCheckOutput = z.infer<typeof ComplaintStatusCheckOutputSchema>;
 
 export async function complaintStatusCheck(input: ComplaintStatusCheckInput): Promise<ComplaintStatusCheckOutput> {
   return complaintStatusCheckFlow(input);

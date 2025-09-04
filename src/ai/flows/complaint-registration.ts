@@ -4,8 +4,6 @@
  * @fileOverview A complaint registration AI agent.
  *
  * - registerComplaint - A function that handles the complaint registration process.
- * - RegisterComplaintInput - The input type for the registerComplaint function.
- * - RegisterComplaintOutput - The return type for the registerComplaint function.
  */
 
 import {ai} from '@/ai/genkit';
@@ -24,7 +22,7 @@ const RegisterComplaintOutputSchema = z.object({
   complaintNumber: z.string().describe('The complaint number assigned to the user.'),
   confirmationMessage: z.string().describe('A confirmation message for the user.'),
 });
-export type RegisterComplaintOutput = z.infer<typeof RegisterComplaintOutputSchema>;
+type RegisterComplaintOutput = z.infer<typeof RegisterComplaintOutputSchema>;
 
 export async function registerComplaint(input: RegisterComplaintInput): Promise<RegisterComplaintOutput> {
   return registerComplaintFlow(input);

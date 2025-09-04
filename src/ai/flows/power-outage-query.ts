@@ -3,8 +3,6 @@
  * @fileOverview A power outage query AI agent.
  *
  * - powerOutageQuery - A function that handles the power outage query process.
- * - PowerOutageQueryInput - The input type for the powerOutageQuery function.
- * - PowerOutageQueryOutput - The return type for the powerOutageQuery function.
  */
 
 import {ai} from '@/ai/genkit';
@@ -19,7 +17,7 @@ export type PowerOutageQueryInput = z.infer<typeof PowerOutageQueryInputSchema>;
 const PowerOutageQueryOutputSchema = z.object({
   outageStatus: z.string().describe('The status of the power outage in the user\'s area.'),
 });
-export type PowerOutageQueryOutput = z.infer<typeof PowerOutageQueryOutputSchema>;
+type PowerOutageQueryOutput = z.infer<typeof PowerOutageQueryOutputSchema>;
 
 export async function powerOutageQuery(input: PowerOutageQueryInput): Promise<PowerOutageQueryOutput> {
   return powerOutageQueryFlow(input);

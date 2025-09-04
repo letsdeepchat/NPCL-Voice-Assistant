@@ -89,6 +89,6 @@ body {
 
 @layer components {
     .tabs-trigger[data-state='active'] {
-        @apply bg-accent text-accent-foreground shadow-md;
+        @apply bg-primary text-primary-foreground shadow-md;
     }
 }

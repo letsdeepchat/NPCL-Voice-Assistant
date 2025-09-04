@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/card";
 import { useState } from "react";
 import { handleComplaintStatusCheck } from "@/app/actions";
+import { ClipboardCheck } from "lucide-react";
 import { Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -61,11 +62,14 @@ export default function ComplaintStatusCheck() {
 
   return (
     <Card className="w-full max-w-2xl mx-auto shadow-2xl rounded-xl">
-      <CardHeader>
-        <CardTitle>Check Complaint Status</CardTitle>
-        <CardDescription>
-          Enter your complaint number to check its status.
-        </CardDescription>
+      <CardHeader className="flex flex-row items-center gap-4">
+        <ClipboardCheck className="w-12 h-12 text-primary" />
+        <div>
+            <CardTitle>Check Complaint Status</CardTitle>
+            <CardDescription>
+            Enter your complaint number to check its status.
+            </CardDescription>
+        </div>
       </CardHeader>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>

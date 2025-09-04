@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/card";
 import { useState } from "react";
 import { handlePowerOutageQuery } from "@/app/actions";
+import { LightbulbOff } from "lucide-react";
 import { Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -63,11 +64,14 @@ export default function PowerOutageQuery() {
 
   return (
     <Card className="w-full max-w-2xl mx-auto shadow-2xl rounded-xl">
-      <CardHeader>
-        <CardTitle>Power Outage Query</CardTitle>
-        <CardDescription>
-          Check if there is a power outage in your area.
-        </CardDescription>
+      <CardHeader className="flex flex-row items-center gap-4">
+        <LightbulbOff className="w-12 h-12 text-primary" />
+        <div>
+            <CardTitle>Power Outage Query</CardTitle>
+            <CardDescription>
+            Check if there is a power outage in your area.
+            </CardDescription>
+        </div>
       </CardHeader>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>

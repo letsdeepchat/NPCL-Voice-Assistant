@@ -1,3 +1,10 @@
+import MainLayout from '@/components/main-layout';
+import VoiceAssistant from '@/components/voice-assistant';
+
 export default function Home() {
-  return <></>;
+  return (
+    <MainLayout>
+      <VoiceAssistant />
+    </MainLayout>
+  );
 }

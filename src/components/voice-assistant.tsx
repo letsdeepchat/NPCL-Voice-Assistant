@@ -86,8 +86,9 @@ export default function VoiceAssistant() {
   const { isDirty } = useFormState({ control: chatForm.control });
 
   React.useEffect(() => {
-    if (scrollAreaRef.current) {
-      scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight, behavior: 'smooth' });
+    const viewPort = scrollAreaRef.current?.children[1] as HTMLDivElement;
+    if (viewPort) {
+      viewPort.scrollTo({ top: viewPort.scrollHeight, behavior: 'smooth' });
     }
   }, [messages]);
   
@@ -149,14 +150,23 @@ export default function VoiceAssistant() {
     if (result.success && result.data) {
       const audio = new Audio(result.data.audio);
       audioRef.current = audio;
-      setCurrentAudio(audio);
-      audio.play();
       
-      setMessages(prev => prev.map(msg => 
-        msg.id === messages.length && msg.role === 'assistant' 
-          ? { ...msg, audioUrl: result.data.audio }
-          : msg
-      ));
+      const latestMessageId = messages.length + 1;
+
+      audio.onended = () => {
+        setCurrentAudio(null);
+      };
+
+      setMessages(prev =>
+        prev.map(msg =>
+          msg.id === latestMessageId && msg.role === 'assistant'
+            ? { ...msg, audioUrl: result.data.audio }
+            : msg
+        )
+      );
+
+      setCurrentAudio(audio);
+
 
     } else {
       toast({ variant: 'destructive', title: 'TTS Error', description: result.error });
@@ -165,6 +175,7 @@ export default function VoiceAssistant() {
 
   const addMessage = (role: 'user' | 'assistant', content: string) => {
     setMessages((prev) => [...prev, { id: prev.length + 1, role, content }]);
+    return prev => prev.length + 1;
   };
 
   const processCommand = async (command: string, type: 'text' | 'voice') => {
@@ -200,6 +211,7 @@ export default function VoiceAssistant() {
   };
 
   const onChatSubmit = async (values: z.infer<typeof chatSchema>) => {
+    stopCurrentAudio();
     await processCommand(values.message, 'text');
     chatForm.reset();
   };
@@ -212,7 +224,7 @@ export default function VoiceAssistant() {
   };
 
   return (
-    <Card className="w-full max-w-2xl mx-auto shadow-2xl rounded-xl h-[calc(100vh-10rem)] grid grid-rows-[auto_1fr_auto]">
+    <Card className="w-full max-w-2xl mx-auto shadow-2xl rounded-xl h-[calc(100vh-12rem)] grid grid-rows-[auto_1fr_auto]">
       <CardHeader className="flex flex-row items-center justify-between border-b">
           <CardTitle className="text-xl">NPCL Assistant</CardTitle>
         <div className="flex items-center gap-4">

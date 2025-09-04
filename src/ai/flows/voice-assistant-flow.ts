@@ -17,7 +17,7 @@ import {
 const VoiceAssistantInputSchema = z.object({
   command: z.string().describe('The user\'s voice command.'),
 });
-export type VoiceAssistantInput = z.infer<typeof VoiceAssistantInputSchema>;
+type VoiceAssistantInput = z.infer<typeof VoiceAssistantInputSchema>;
 
 const VoiceAssistantOutputSchema = z.object({
   responseText: z.string().describe('The response to be spoken to the user.'),

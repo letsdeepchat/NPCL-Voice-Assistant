@@ -12,7 +12,7 @@ const PowerOutageQueryInputSchema = z.object({
   accountNumber: z.string().describe('The account number of the user.'),
   address: z.string().describe('The address of the user.'),
 });
-export type PowerOutageQueryInput = z.infer<typeof PowerOutageQueryInputSchema>;
+type PowerOutageQueryInput = z.infer<typeof PowerOutageQueryInputSchema>;
 
 const PowerOutageQueryOutputSchema = z.object({
   outageStatus: z.string().describe('The status of the power outage in the user\'s area.'),

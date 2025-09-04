@@ -12,7 +12,7 @@ import {z} from 'genkit';
 const ComplaintStatusCheckInputSchema = z.object({
   complaintNumber: z.string().describe('The complaint number to check.'),
 });
-export type ComplaintStatusCheckInput = z.infer<typeof ComplaintStatusCheckInputSchema>;
+type ComplaintStatusCheckInput = z.infer<typeof ComplaintStatusCheckInputSchema>;
 
 const ComplaintStatusCheckOutputSchema = z.object({
   status: z.string().describe('The status of the complaint.'),

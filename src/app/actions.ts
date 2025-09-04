@@ -1,21 +1,35 @@
 "use server";
 
-import {
-  powerOutageQuery,
-  type PowerOutageQueryInput,
-} from '@/ai/flows/power-outage-query';
-import {
-  registerComplaint,
-  type RegisterComplaintInput,
-} from '@/ai/flows/complaint-registration';
-import {
-  complaintStatusCheck,
-  type ComplaintStatusCheckInput,
-} from '@/ai/flows/complaint-status-check';
-import {
-  voiceAssistant,
-  type VoiceAssistantInput,
-} from '@/ai/flows/voice-assistant-flow';
+import { powerOutageQuery } from '@/ai/flows/power-outage-query';
+import { registerComplaint } from '@/ai/flows/complaint-registration';
+import { complaintStatusCheck } from '@/ai/flows/complaint-status-check';
+import { voiceAssistant } from '@/ai/flows/voice-assistant-flow';
+import { z } from 'zod';
+
+// Zod schemas for input validation, to be used within the action handlers.
+const PowerOutageQueryInputSchema = z.object({
+  accountNumber: z.string(),
+  address: z.string(),
+});
+type PowerOutageQueryInput = z.infer<typeof PowerOutageQueryInputSchema>;
+
+const RegisterComplaintInputSchema = z.object({
+  accountNumber: z.string(),
+  issueDescription: z.string(),
+  userName: z.string().optional(),
+});
+type RegisterComplaintInput = z.infer<typeof RegisterComplaintInputSchema>;
+
+const ComplaintStatusCheckInputSchema = z.object({
+  complaintNumber: z.string(),
+});
+type ComplaintStatusCheckInput = z.infer<typeof ComplaintStatusCheckInputSchema>;
+
+const VoiceAssistantInputSchema = z.object({
+  command: z.string(),
+});
+type VoiceAssistantInput = z.infer<typeof VoiceAssistantInputSchema>;
+
 
 export async function handlePowerOutageQuery(input: PowerOutageQueryInput) {
   try {

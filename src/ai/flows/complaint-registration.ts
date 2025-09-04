@@ -16,7 +16,7 @@ const RegisterComplaintInputSchema = z.object({
   issueDescription: z.string().describe('The description of the power supply issue.'),
   userName: z.string().optional().describe('The name of the user.'),
 });
-export type RegisterComplaintInput = z.infer<typeof RegisterComplaintInputSchema>;
+type RegisterComplaintInput = z.infer<typeof RegisterComplaintInputSchema>;
 
 const RegisterComplaintOutputSchema = z.object({
   complaintNumber: z.string().describe('The complaint number assigned to the user.'),

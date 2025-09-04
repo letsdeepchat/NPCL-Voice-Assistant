@@ -151,7 +151,7 @@ export default function VoiceAssistant() {
       const audio = new Audio(result.data.audio);
       audioRef.current = audio;
       
-      const latestMessageId = messages.length + 1;
+      const latestMessageId = messages.length > 0 ? messages[messages.length-1].id : 0;
 
       audio.onended = () => {
         setCurrentAudio(null);
@@ -174,8 +174,7 @@ export default function VoiceAssistant() {
   };
 
   const addMessage = (role: 'user' | 'assistant', content: string) => {
-    setMessages((prev) => [...prev, { id: prev.length + 1, role, content }]);
-    return prev => prev.length + 1;
+    setMessages((prev) => [...prev, { id: (prev.length > 0 ? prev[prev.length -1].id : 0) + 1, role, content }]);
   };
 
   const processCommand = async (command: string, type: 'text' | 'voice') => {
@@ -224,8 +223,8 @@ export default function VoiceAssistant() {
   };
 
   return (
-    <Card className="w-full max-w-2xl mx-auto shadow-2xl rounded-xl h-[calc(100vh-12rem)] grid grid-rows-[auto_1fr_auto]">
-      <CardHeader className="flex flex-row items-center justify-between border-b">
+    <Card className="w-full max-w-2xl mx-auto shadow-2xl rounded-xl h-[calc(100vh-14rem)] grid grid-rows-[auto_1fr_auto]">
+      <CardHeader className="flex flex-row items-center justify-between border-b flex-wrap gap-4">
           <CardTitle className="text-xl">NPCL Assistant</CardTitle>
         <div className="flex items-center gap-4">
           <div className="w-48">
@@ -258,7 +257,7 @@ export default function VoiceAssistant() {
                   </Avatar>
                 )}
                 <div
-                  className={cn('max-w-md rounded-xl px-4 py-3 text-sm relative group', {
+                  className={cn('max-w-[80%] md:max-w-md rounded-xl px-4 py-3 text-sm relative group', {
                     'bg-primary text-primary-foreground': message.role === 'user',
                     'bg-muted': message.role === 'assistant',
                   })}

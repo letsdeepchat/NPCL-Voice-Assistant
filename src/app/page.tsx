@@ -10,7 +10,7 @@ export default function Home() {
     <MainLayout>
       <div className="flex justify-center w-full">
         <Tabs defaultValue="voice-assistant" className="w-full max-w-4xl">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-4 h-auto">
             <TabsTrigger value="voice-assistant">Voice Assistant</TabsTrigger>
             <TabsTrigger value="power-outage">Power Outage</TabsTrigger>
             <TabsTrigger value="register-complaint">New Complaint</TabsTrigger>
@@ -22,13 +22,19 @@ export default function Home() {
             </div>
           </TabsContent>
           <TabsContent value="power-outage">
-            <PowerOutageQuery />
+             <div className="mt-4">
+              <PowerOutageQuery />
+            </div>
           </TabsContent>
           <TabsContent value="register-complaint">
-            <RegisterComplaint />
+             <div className="mt-4">
+              <RegisterComplaint />
+            </div>
           </TabsContent>
           <TabsContent value="complaint-status">
-            <ComplaintStatusCheck />
+             <div className="mt-4">
+              <ComplaintStatusCheck />
+            </div>
           </TabsContent>
         </Tabs>
       </div>

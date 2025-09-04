@@ -126,6 +126,7 @@ export default function VoiceAssistant() {
   }, [toast]);
   
   const speak = (text: string) => {
+    speechSynthesis.cancel(); // Stop any currently playing speech
     const utterance = new SpeechSynthesisUtterance(text);
     speechSynthesis.speak(utterance);
   };
@@ -161,6 +162,7 @@ export default function VoiceAssistant() {
       recognitionRef.current.stop();
       setIsListening(false);
     } else {
+      speechSynthesis.cancel(); // Interrupt assistant speech
       recognitionRef.current.start();
       setIsListening(true);
     }

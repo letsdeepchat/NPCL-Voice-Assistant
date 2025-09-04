@@ -95,6 +95,9 @@ Based on the command, what action should be taken and what data is available?`,
     try {
       switch (action) {
         case 'powerOutageQuery':
+          if (!extractedData?.accountNumber && !extractedData?.address) {
+            return { action: 'powerOutageQuery', responseText: 'Please provide your account number or address.' };
+          }
           result = await handlePowerOutageQuery({
             accountNumber: extractedData?.accountNumber || '',
             address: extractedData?.address || '',
@@ -105,6 +108,9 @@ Based on the command, what action should be taken and what data is available?`,
             extractedData,
           };
         case 'registerComplaint':
+           if (!extractedData?.accountNumber || !extractedData?.issueDescription) {
+            return { action: 'registerComplaint', responseText: 'Please provide your account number and a description of the issue.' };
+          }
           result = await handleRegisterComplaint({
             accountNumber: extractedData?.accountNumber || '',
             issueDescription: extractedData?.issueDescription || '',
@@ -115,6 +121,9 @@ Based on the command, what action should be taken and what data is available?`,
             extractedData,
           };
         case 'complaintStatusCheck':
+          if (!extractedData?.complaintNumber) {
+            return { action: 'complaintStatusCheck', responseText: 'Please provide your complaint number.' };
+          }
           result = await handleComplaintStatusCheck({
             complaintNumber: extractedData?.complaintNumber || '',
           });

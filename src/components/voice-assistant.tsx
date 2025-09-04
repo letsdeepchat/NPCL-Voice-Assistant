@@ -1,16 +1,15 @@
 "use client";
 
 import * as React from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useFormState } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Bot, User, Send, Loader2, Zap, FileText, Search, Mic, MicOff } from 'lucide-react';
+import { Bot, User, Send, Loader2, Mic, MicOff, Volume2, Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -20,7 +19,6 @@ import {
   FormControl,
   FormField,
   FormItem,
-  FormLabel,
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -32,73 +30,86 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
-import { Textarea } from '@/components/ui/textarea';
 import {
-  handlePowerOutageQuery,
-  handleRegisterComplaint,
-  handleComplaintStatusCheck,
   handleVoiceAssistant,
+  handleTextToSpeech,
 } from '@/app/actions';
 
-// Schemas for form validation
-const outageSchema = z.object({
-  accountNumber: z.string().min(1, 'Account number is required.'),
-  address: z.string().min(1, 'Address is required.'),
-});
-
-const complaintSchema = z.object({
-  accountNumber: z.string().min(1, 'Account number is required.'),
-  issueDescription: z.string().min(10, 'Please describe the issue in more detail.'),
-});
-
-const statusSchema = z.object({
-  complaintNumber: z.string().min(1, 'Complaint number is required.'),
+const chatSchema = z.object({
+  message: z.string().min(1, 'Message cannot be empty.'),
 });
 
 type Message = {
   id: number;
   role: 'user' | 'assistant';
-  content: React.ReactNode;
+  content: string;
+  audioUrl?: string;
 };
+
+const voices = [
+    { value: 'Algenib', label: 'Kore (Default)' },
+    { value: 'Achernar', label: 'Nidhi' },
+    { value: 'Canopus', label: 'Dheeraj' },
+    { value: 'Eltanin', label: 'Nikunj' },
+    { value: 'Rasalas', label: 'Rasalas' },
+    { value: 'Polaris', label: 'Polaris' },
+    { value: 'Hadar', label: 'Hadar' },
+    { value: 'Deneb', label: 'Deneb' },
+];
 
 export default function VoiceAssistant() {
   const [messages, setMessages] = React.useState<Message[]>([
     {
       id: 1,
       role: 'assistant',
-      content: 'Welcome to NPCL Voice Assist! Please select a task below or use the microphone to get started.',
+      content: 'Welcome to NPCL Voice Assist! How can I help you today?',
     },
   ]);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [isListening, setIsListening] = React.useState(false);
+  const [selectedVoice, setSelectedVoice] = React.useState(voices[0].value);
+  const [currentAudio, setCurrentAudio] = React.useState<HTMLAudioElement | null>(null);
+
   const { toast } = useToast();
   const scrollAreaRef = React.useRef<HTMLDivElement>(null);
-  const [isListening, setIsListening] = React.useState(false);
-  const recognitionRef = React.useRef<any>(null); // SpeechRecognition instance
+  const recognitionRef = React.useRef<any>(null);
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
 
-  const outageForm = useForm<z.infer<typeof outageSchema>>({
-    resolver: zodResolver(outageSchema),
-    defaultValues: { accountNumber: '', address: '' },
+
+  const chatForm = useForm<z.infer<typeof chatSchema>>({
+    resolver: zodResolver(chatSchema),
+    defaultValues: { message: '' },
   });
 
-  const complaintForm = useForm<z.infer<typeof complaintSchema>>({
-    resolver: zodResolver(complaintSchema),
-    defaultValues: { accountNumber: '', issueDescription: '' },
-  });
+  const { isDirty } = useFormState({ control: chatForm.control });
 
-  const statusForm = useForm<z.infer<typeof statusSchema>>({
-    resolver: zodResolver(statusSchema),
-    defaultValues: { complaintNumber: '' },
-  });
-  
   React.useEffect(() => {
     if (scrollAreaRef.current) {
       scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight, behavior: 'smooth' });
     }
   }, [messages]);
   
+  React.useEffect(() => {
+    if (currentAudio) {
+      currentAudio.play();
+    }
+  }, [currentAudio]);
+
+  const stopCurrentAudio = () => {
+    if (currentAudio) {
+      currentAudio.pause();
+      currentAudio.currentTime = 0;
+      setCurrentAudio(null);
+    }
+    if(audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+    }
+    speechSynthesis.cancel();
+  };
+
   React.useEffect(() => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRecognition) {
@@ -110,12 +121,14 @@ export default function VoiceAssistant() {
 
       recognitionRef.current.onresult = (event: any) => {
         const transcript = event.results[0][0].transcript;
-        handleVoiceCommand(transcript);
+        processCommand(transcript, 'voice');
       };
 
       recognitionRef.current.onerror = (event: any) => {
         console.error('Speech recognition error', event.error);
-        toast({ variant: 'destructive', title: 'Voice Error', description: `An error occurred: ${event.error}` });
+        if (event.error !== 'no-speech') {
+            toast({ variant: 'destructive', title: 'Voice Error', description: `An error occurred: ${event.error}` });
+        }
         setIsListening(false);
       };
 
@@ -123,32 +136,50 @@ export default function VoiceAssistant() {
         setIsListening(false);
       };
     }
+     // Cleanup function
+    return () => {
+      stopCurrentAudio();
+    };
   }, [toast]);
   
-  const speak = (text: string) => {
-    speechSynthesis.cancel(); // Stop any currently playing speech
-    const utterance = new SpeechSynthesisUtterance(text);
-    speechSynthesis.speak(utterance);
-  };
 
-  const addMessage = (role: 'user' | 'assistant', content: React.ReactNode, shouldSpeak = false) => {
-    setMessages((prev) => [...prev, { id: prev.length + 1, role, content }]);
-    if (shouldSpeak && typeof content === 'string') {
-        speak(content);
+  const speak = async (text: string, voice: string) => {
+    stopCurrentAudio();
+    const result = await handleTextToSpeech({ text, voice });
+    if (result.success && result.data) {
+      const audio = new Audio(result.data.audio);
+      audioRef.current = audio;
+      setCurrentAudio(audio);
+      audio.play();
+      
+      setMessages(prev => prev.map(msg => 
+        msg.id === messages.length && msg.role === 'assistant' 
+          ? { ...msg, audioUrl: result.data.audio }
+          : msg
+      ));
+
+    } else {
+      toast({ variant: 'destructive', title: 'TTS Error', description: result.error });
     }
   };
 
-  const handleVoiceCommand = async (command: string) => {
+  const addMessage = (role: 'user' | 'assistant', content: string) => {
+    setMessages((prev) => [...prev, { id: prev.length + 1, role, content }]);
+  };
+
+  const processCommand = async (command: string, type: 'text' | 'voice') => {
     setIsSubmitting(true);
-    addMessage('user', `🎤: "${command}"`);
+    addMessage('user', type === 'voice' ? `🎤: "${command}"` : command);
 
     const result = await handleVoiceAssistant({ command });
     if (result.success && result.data) {
-        addMessage('assistant', result.data.responseText, true);
+        addMessage('assistant', result.data.responseText);
+        await speak(result.data.responseText, selectedVoice);
     } else {
-      const errorMsg = result.error || 'Sorry, I was unable to process your voice command.';
+      const errorMsg = result.error || 'Sorry, I was unable to process your request.';
       toast({ variant: 'destructive', title: 'Error', description: errorMsg });
-      addMessage('assistant', errorMsg, true);
+      addMessage('assistant', errorMsg);
+      await speak(errorMsg, selectedVoice);
     }
     setIsSubmitting(false);
   };
@@ -162,93 +193,38 @@ export default function VoiceAssistant() {
       recognitionRef.current.stop();
       setIsListening(false);
     } else {
-      speechSynthesis.cancel(); // Interrupt assistant speech
+      stopCurrentAudio();
       recognitionRef.current.start();
       setIsListening(true);
     }
   };
 
-
-  const onOutageSubmit = async (values: z.infer<typeof outageSchema>) => {
-    setIsSubmitting(true);
-    addMessage('user', `Checking outage for Account: ${values.accountNumber}, Address: ${values.address}`);
-
-    const result = await handlePowerOutageQuery(values);
-    if (result.success && result.data) {
-      addMessage('assistant', result.data.outageStatus, true);
-    } else {
-      const errorMsg = result.error || 'Sorry, I was unable to process your request.';
-      toast({ variant: 'destructive', title: 'Error', description: errorMsg });
-      addMessage('assistant', errorMsg, true);
-    }
-    setIsSubmitting(false);
-    outageForm.reset();
+  const onChatSubmit = async (values: z.infer<typeof chatSchema>) => {
+    await processCommand(values.message, 'text');
+    chatForm.reset();
   };
 
-  const onComplaintSubmit = async (values: z.infer<typeof complaintSchema>) => {
-    setIsSubmitting(true);
-    addMessage('user', `Registering complaint for Account: ${values.accountNumber}. Issue: ${values.issueDescription}`);
-    
-    const result = await handleRegisterComplaint(values);
-    if (result.success && result.data) {
-      addMessage('assistant', result.data.confirmationMessage, true);
-    } else {
-      const errorMsg = result.error || 'Sorry, I was unable to register your complaint.';
-      toast({ variant: 'destructive', title: 'Error', description: errorMsg });
-      addMessage('assistant', errorMsg, true);
-    }
-    setIsSubmitting(false);
-    complaintForm.reset();
-  };
-
-  const onStatusSubmit = async (values: z.infer<typeof statusSchema>) => {
-    setIsSubmitting(true);
-    addMessage('user', `Checking status for Complaint: ${values.complaintNumber}`);
-
-    const result = await handleComplaintStatusCheck(values);
-    if (result.success && result.data) {
-      const response = `Status for complaint #${values.complaintNumber}: ${result.data.status}`;
-      addMessage('assistant', response, true);
-    } else {
-      const errorMsg = result.error || 'Sorry, I could not find the status for that complaint.';
-      toast({ variant: 'destructive', title: 'Error', description: errorMsg });
-      addMessage('assistant', errorMsg, true);
-    }
-    setIsSubmitting(false);
-    statusForm.reset();
-  };
-  
-  const getIconForTab = (value: string) => {
-    switch (value) {
-      case 'outage': return <Zap className="mr-2 h-4 w-4" />;
-      case 'complaint': return <FileText className="mr-2 h-4 w-4" />;
-      case 'status': return <Search className="mr-2 h-4 w-4" />;
-      default: return null;
-    }
+  const playAudio = (audioUrl: string) => {
+    stopCurrentAudio();
+    const audio = new Audio(audioUrl);
+    setCurrentAudio(audio);
+    audio.play();
   };
 
   return (
-    <Card className="w-full max-w-4xl mx-auto shadow-2xl rounded-xl h-[calc(100vh-10rem)] grid grid-rows-[auto_1fr_auto]">
+    <Card className="w-full max-w-2xl mx-auto shadow-2xl rounded-xl h-[calc(100vh-10rem)] grid grid-rows-[auto_1fr_auto]">
       <CardHeader className="flex flex-row items-center justify-between border-b">
-        <div>
           <CardTitle className="text-xl">NPCL Assistant</CardTitle>
-          <CardDescription>Your personal power management helper.</CardDescription>
-        </div>
         <div className="flex items-center gap-4">
-          <Button onClick={toggleListening} variant={isListening ? "destructive" : "outline"} size="icon" disabled={isSubmitting}>
-            {isListening ? <MicOff /> : <Mic />}
-            <span className="sr-only">{isListening ? 'Stop listening' : 'Start listening'}</span>
-          </Button>
           <div className="w-48">
-            <Select defaultValue="kore" disabled>
+            <Select value={selectedVoice} onValueChange={setSelectedVoice}>
               <SelectTrigger>
                 <SelectValue placeholder="Select a voice" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="kore">Kore (Default)</SelectItem>
-                <SelectItem value="nidhi">Nidhi</SelectItem>
-                <SelectItem value="dheeraj">Dheeraj</SelectItem>
-                <SelectItem value="nikunj">Nikunj</SelectItem>
+                {voices.map(voice => (
+                    <SelectItem key={voice.value} value={voice.value}>{voice.label}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -270,12 +246,17 @@ export default function VoiceAssistant() {
                   </Avatar>
                 )}
                 <div
-                  className={cn('max-w-md rounded-xl px-4 py-3 text-sm', {
+                  className={cn('max-w-md rounded-xl px-4 py-3 text-sm relative group', {
                     'bg-primary text-primary-foreground': message.role === 'user',
                     'bg-muted': message.role === 'assistant',
                   })}
                 >
                   {message.content}
+                   {message.role === 'assistant' && message.audioUrl && (
+                     <Button size="icon" variant="ghost" className="absolute -bottom-4 right-0 opacity-20 group-hover:opacity-100 transition-opacity" onClick={() => playAudio(message.audioUrl!)}>
+                       <Volume2 className="h-4 w-4" />
+                     </Button>
+                   )}
                 </div>
                  {message.role === 'user' && (
                   <Avatar className="w-8 h-8 border">
@@ -299,63 +280,26 @@ export default function VoiceAssistant() {
         </ScrollArea>
       </CardContent>
       <CardFooter className="p-4 border-t">
-        <Tabs defaultValue="outage" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
-             {['outage', 'complaint', 'status'].map(tab => (
-              <TabsTrigger key={tab} value={tab} disabled={isSubmitting}>
-                {getIconForTab(tab)}
-                {tab.charAt(0).toUpperCase() + tab.slice(1)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          <TabsContent value="outage" className="mt-4">
-            <Form {...outageForm}>
-              <form onSubmit={outageForm.handleSubmit(onOutageSubmit)} className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormField control={outageForm.control} name="accountNumber" render={({ field }) => (
-                        <FormItem><FormLabel>Account Number</FormLabel><FormControl><Input placeholder="e.g., 100234567" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                    <FormField control={outageForm.control} name="address" render={({ field }) => (
-                        <FormItem><FormLabel>Address</FormLabel><FormControl><Input placeholder="e.g., Sector 62, Noida" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                </div>
-                <Button type="submit" disabled={isSubmitting} className="w-full">
-                  {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                  Check Outage
-                </Button>
-              </form>
-            </Form>
-          </TabsContent>
-          <TabsContent value="complaint" className="mt-4">
-            <Form {...complaintForm}>
-              <form onSubmit={complaintForm.handleSubmit(onComplaintSubmit)} className="space-y-4">
-                 <FormField control={complaintForm.control} name="accountNumber" render={({ field }) => (
-                    <FormItem><FormLabel>Account Number</FormLabel><FormControl><Input placeholder="e.g., 100234567" {...field} /></FormControl><FormMessage /></FormItem>
+        <Form {...chatForm}>
+            <form onSubmit={chatForm.handleSubmit(onChatSubmit)} className="flex items-center w-full gap-2">
+                 <FormField control={chatForm.control} name="message" render={({ field }) => (
+                    <FormItem className="flex-grow">
+                        <FormControl>
+                            <Input placeholder="Type your message or use the microphone..." {...field} disabled={isSubmitting || isListening} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
                 )} />
-                <FormField control={complaintForm.control} name="issueDescription" render={({ field }) => (
-                    <FormItem><FormLabel>Issue Description</FormLabel><FormControl><Textarea placeholder="Describe the power issue you are facing..." {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <Button type="submit" disabled={isSubmitting} className="w-full">
-                  {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                  Register Complaint
+                <Button type="submit" size="icon" disabled={isSubmitting || isListening || !isDirty}>
+                    <Send />
+                    <span className="sr-only">Send</span>
                 </Button>
-              </form>
-            </Form>
-          </TabsContent>
-          <TabsContent value="status" className="mt-4">
-            <Form {...statusForm}>
-              <form onSubmit={statusForm.handleSubmit(onStatusSubmit)} className="space-y-4">
-                <FormField control={statusForm.control} name="complaintNumber" render={({ field }) => (
-                    <FormItem><FormLabel>Complaint Number</FormLabel><FormControl><Input placeholder="e.g., 000543210" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <Button type="submit" disabled={isSubmitting} className="w-full">
-                  {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                  Check Status
+                <Button onClick={toggleListening} type="button" variant={isListening ? "destructive" : "outline"} size="icon" disabled={isSubmitting}>
+                    {isListening ? <MicOff /> : <Mic />}
+                    <span className="sr-only">{isListening ? 'Stop listening' : 'Start listening'}</span>
                 </Button>
-              </form>
-            </Form>
-          </TabsContent>
-        </Tabs>
+            </form>
+        </Form>
       </CardFooter>
     </Card>
   );
